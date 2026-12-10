@@ -48,6 +48,7 @@ def use_style() -> None:
             "axes.spines.top": False,
             "axes.spines.right": False,
             "axes.grid": True,
+            "axes.axisbelow": True,
             "grid.color": GRID,
             "grid.linewidth": 0.8,
             "xtick.color": TEXT_SECONDARY,
