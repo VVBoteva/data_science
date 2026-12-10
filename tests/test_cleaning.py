@@ -1,5 +1,6 @@
 """Tests for src.cleaning."""
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -52,3 +53,15 @@ def test_clean_worldbank_rejects_non_eu_country():
     raw = pd.DataFrame({"iso3": ["USA"], "year": [2010], "value": [1.0]})
     with pytest.raises(KeyError):
         clean_worldbank(raw, "gdp_pc_ppp")
+
+
+def test_correct_level_break_removes_excess_jump():
+    from src.cleaning import correct_level_break
+
+    # 10 % growth every year, plus a 20 % one-off jump in 2018.
+    values = 100 * 1.1 ** np.arange(6)
+    values[3:] *= 1.2
+    series = pd.Series(values, index=range(2015, 2021))
+    corrected, factor = correct_level_break(series, 2018)
+    assert factor == pytest.approx(1.2)
+    np.testing.assert_allclose(corrected / corrected.shift(1) - 1, [np.nan] + [0.1] * 5)

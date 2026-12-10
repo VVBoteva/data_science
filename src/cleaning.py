@@ -117,3 +117,20 @@ def clean_all(eurostat_raw: dict[str, pd.DataFrame], worldbank_raw: dict[str, pd
         {key: clean_worldbank(frame, key) for key, frame in worldbank_raw.items()}
     )
     return cleaned
+
+
+def correct_level_break(series: pd.Series, break_year: int) -> tuple[pd.Series, float]:
+    """Remove a one-off level shift (statistical break) from a yearly series.
+
+    The growth in ``break_year`` is compared with the average growth of the
+    neighbouring years; the excess factor
+        f = (1 + g_break) / (1 + mean(g_{break-1}, g_{break+1}))
+    is attributed to the break, and every value from ``break_year`` on is
+    divided by f. Returns the corrected series and f.
+    """
+    growth = series / series.shift(1) - 1
+    normal = growth[[break_year - 1, break_year + 1]].mean()
+    factor = float((1 + growth[break_year]) / (1 + normal))
+    corrected = series.copy()
+    corrected[corrected.index >= break_year] /= factor
+    return corrected, factor

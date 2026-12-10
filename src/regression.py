@@ -144,3 +144,44 @@ def ols(y, X, names: list[str] | None = None) -> OLSResult:
 
     names = names or ["const"] + [f"x{j}" for j in range(1, k)]
     return OLSResult(names, coef, cov, cov_robust, residuals, fitted, X, y)
+
+
+# ---------------------------------------------------------------------------
+# Diagnostics
+# ---------------------------------------------------------------------------
+
+
+def leverage(result: OLSResult) -> np.ndarray:
+    """Diagonal of the hat matrix H = X (X'X)^{-1} X'.
+
+    h_i measures how far observation i's regressors are from the others;
+    0 <= h_i <= 1 and sum_i h_i = k.
+    """
+    X = result.X
+    return np.einsum("ij,jk,ik->i", X, np.linalg.inv(X.T @ X), X)
+
+
+def cooks_distance(result: OLSResult) -> np.ndarray:
+    """Cook's distance D_i = e_i^2 / (k s^2) * h_i / (1 - h_i)^2.
+
+    Measures how much all fitted values change when observation i is
+    dropped; values above 4 / n are commonly inspected.
+    """
+    h = leverage(result)
+    s2 = result.residuals @ result.residuals / result.df_resid
+    return result.residuals**2 / (result.k * s2) * h / (1 - h) ** 2
+
+
+def breusch_pagan(result: OLSResult) -> tuple[float, float]:
+    """Breusch-Pagan test for heteroskedasticity (Koenker's studentised form).
+
+    Regress the squared residuals on the original regressors. Under H0
+    (constant error variance) LM = n R^2 of this auxiliary regression is
+    asymptotically chi-squared with k - 1 degrees of freedom.
+
+    Returns (LM statistic, p-value).
+    """
+    aux = ols(result.residuals**2, result.X)
+    lm = result.n * aux.r_squared
+    p_value = stats.chi2(result.k - 1).sf(lm)
+    return float(lm), float(p_value)

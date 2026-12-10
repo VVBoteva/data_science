@@ -5,7 +5,7 @@ import pytest
 from scipy import stats
 from sklearn.linear_model import LinearRegression
 
-from src.regression import add_constant, ols
+from src.regression import add_constant, breusch_pagan, cooks_distance, leverage, ols
 
 
 @pytest.fixture
@@ -71,3 +71,35 @@ def test_collinear_regressors_raise():
     x = np.arange(5.0)
     with pytest.raises(np.linalg.LinAlgError):
         ols(x, add_constant(np.column_stack([x, 2 * x])))
+
+
+# --- diagnostics -----------------------------------------------------------
+
+
+
+def test_leverage_sums_to_number_of_parameters(data):
+    x, y = data
+    fit = ols(y, add_constant(x))
+    h = leverage(fit)
+    assert h.sum() == pytest.approx(fit.k)
+    assert np.all((h > 0) & (h < 1))
+
+
+def test_cooks_distance_matches_leave_one_out_definition(data):
+    x, y = data
+    X = add_constant(x)
+    fit = ols(y, X)
+    s2 = fit.residuals @ fit.residuals / fit.df_resid
+    i = 7
+    loo = ols(np.delete(y, i), np.delete(X, i, axis=0))
+    direct = np.sum((fit.fitted - X @ loo.coef) ** 2) / (fit.k * s2)
+    assert cooks_distance(fit)[i] == pytest.approx(direct)
+
+
+def test_breusch_pagan_detects_heteroskedasticity():
+    rng = np.random.default_rng(5)
+    x = rng.uniform(1, 10, size=400)
+    homo = 2 + x + rng.normal(size=400)
+    hetero = 2 + x + rng.normal(size=400) * x
+    assert breusch_pagan(ols(homo, add_constant(x)))[1] > 0.01
+    assert breusch_pagan(ols(hetero, add_constant(x)))[1] < 0.001
