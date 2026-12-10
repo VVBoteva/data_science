@@ -100,3 +100,55 @@ def percentile_interval(draws: np.ndarray, level: float = 0.95) -> tuple[float, 
     tail = (1 - level) / 2 * 100
     low, high = np.percentile(draws, [tail, 100 - tail])
     return float(low), float(high)
+
+
+# ---------------------------------------------------------------------------
+# β-convergence: poorer countries grow faster.
+#
+# If log wages approach a common steady state at a constant rate lambda,
+#     d ln w / dt = -lambda (ln w - ln w*),
+# then ln w_T - ln w* = exp(-lambda T) (ln w_0 - ln w*), and the average
+# growth g = (ln w_T - ln w_0) / T is linear in ln w_0 with slope
+#     beta = -(1 - exp(-lambda T)) / T.
+# ---------------------------------------------------------------------------
+
+
+def beta_regression_data(wide: pd.DataFrame, start: int, end: int) -> tuple[pd.Series, pd.Series]:
+    """Initial log level and average annual log growth for every column of ``wide``."""
+    log_start = np.log(wide.loc[start])
+    growth = (np.log(wide.loc[end]) - log_start) / (end - start)
+    return log_start, growth
+
+
+def beta_convergence(wide: pd.DataFrame, start: int, end: int):
+    """Fit g_i = alpha + beta ln w_i,start + e_i by OLS; returns an ``OLSResult``."""
+    from src.regression import add_constant, ols
+
+    log_start, growth = beta_regression_data(wide, start, end)
+    return ols(growth, add_constant(log_start), names=["alpha", "beta"])
+
+
+def convergence_speed(beta: float | np.ndarray, years: float) -> float | np.ndarray:
+    """Annual convergence rate lambda = -ln(1 + beta T) / T.
+
+    Defined for -1/T < beta; beta >= 0 gives lambda <= 0 (no convergence).
+    Values beta <= -1/T would mean overshooting the steady state, and
+    return ``inf``.
+    """
+    beta = np.asarray(beta, dtype=float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        lam = np.where(1 + beta * years > 0, -np.log1p(beta * years) / years, np.inf)
+    return lam if lam.ndim else float(lam)
+
+
+def beta_from_speed(speed: float, years: float) -> float:
+    """Inverse of :func:`convergence_speed`: beta = -(1 - exp(-lambda T)) / T."""
+    return float(-(1 - np.exp(-speed * years)) / years)
+
+
+def half_life(speed: float | np.ndarray) -> float | np.ndarray:
+    """Years needed to close half of the gap: ln 2 / lambda (inf if lambda <= 0)."""
+    speed = np.asarray(speed, dtype=float)
+    with np.errstate(divide="ignore"):
+        result = np.where(speed > 0, np.log(2) / speed, np.inf)
+    return result if result.ndim else float(result)

@@ -50,3 +50,32 @@ def test_bootstrap_is_reproducible_and_centred():
     point = cv.sigma(wide.loc[2024]) - cv.sigma(wide.loc[2010])
     low, high = cv.percentile_interval(a)
     assert low < point < high
+
+
+# --- β-convergence ---------------------------------------------------------
+
+
+def test_speed_and_beta_are_inverse():
+    for lam in [0.01, 0.02, 0.05]:
+        assert cv.convergence_speed(cv.beta_from_speed(lam, 14), 14) == pytest.approx(lam)
+
+
+def test_barro_two_percent_rule_half_life():
+    # The classic 2 % per year implies a half-life of about 35 years.
+    assert cv.half_life(0.02) == pytest.approx(34.66, abs=0.01)
+
+
+def test_no_convergence_gives_infinite_half_life():
+    assert cv.convergence_speed(0.0, 10) == pytest.approx(0)
+    assert cv.half_life(cv.convergence_speed(0.01, 10)) == np.inf
+
+
+def test_beta_convergence_recovers_simulated_speed():
+    # Countries converge exactly at rate lambda towards a common level.
+    lam, years = 0.04, 14
+    log_w0 = np.linspace(9.0, 10.5, 20)
+    log_star = 10.5
+    log_wT = log_star + np.exp(-lam * years) * (log_w0 - log_star)
+    wide = pd.DataFrame(np.exp([log_w0, log_wT]), index=[2010, 2024])
+    fit = cv.beta_convergence(wide, 2010, 2024)
+    assert cv.convergence_speed(fit.coef[1], years) == pytest.approx(lam)
