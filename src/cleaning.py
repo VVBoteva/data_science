@@ -105,6 +105,7 @@ def clean_all(eurostat_raw: dict[str, pd.DataFrame], worldbank_raw: dict[str, pd
     """
     eurostat_names = {
         "salary": "salary_eur",       # average full-time adjusted salary, EUR
+        "salary_nac": "salary_nac",   # the same, in national currency
         "hicp": "hicp",               # consumer price index, 2015 = 100
         "price_level": "price_level",  # price level index, EU27 = 100
     }

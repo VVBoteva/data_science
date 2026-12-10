@@ -99,6 +99,17 @@ def get_average_salary(start: int = 2010, end: int = 2025, refresh: bool = False
     return _cached("eurostat_salary", lambda: fetch_dataset("nama_10_fte", params), refresh)
 
 
+def get_average_salary_national(start: int = 2010, end: int = 2025, refresh: bool = False) -> pd.DataFrame:
+    """Average full-time adjusted salary in national currency (``nama_10_fte``).
+
+    Needed for *real* wage growth: deflating EUR salaries by a national price
+    index would mix inflation with exchange-rate movements in the countries
+    outside the euro area.
+    """
+    params = {"geo": EU27, "unit": "NAC", "time": _year_range(start, end)}
+    return _cached("eurostat_salary_nac", lambda: fetch_dataset("nama_10_fte", params), refresh)
+
+
 def get_hicp_index(start: int = 2010, end: int = 2025, refresh: bool = False) -> pd.DataFrame:
     """All-items HICP, annual average index, 2015 = 100 (``prc_hicp_aind``)."""
     params = {
@@ -129,6 +140,7 @@ def download_all(refresh: bool = False) -> dict[str, pd.DataFrame]:
     """Download (or load from cache) every Eurostat dataset used in the project."""
     return {
         "salary": get_average_salary(refresh=refresh),
+        "salary_nac": get_average_salary_national(refresh=refresh),
         "hicp": get_hicp_index(refresh=refresh),
         "price_level": get_price_level_index(refresh=refresh),
     }

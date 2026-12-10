@@ -30,6 +30,7 @@ YEARS = range(2010, 2026)
 # Physically possible ranges: values outside them are errors, not outliers.
 VALID_RANGES = {
     "salary_eur": (0, 200_000),
+    "salary_nac": (0, 100_000_000),  # national currency, e.g. ~8 million HUF
     "hicp": (0, 1_000),
     "price_level": (0, 500),
     "gdp_pc_ppp": (0, 500_000),

@@ -29,7 +29,7 @@ def test_outer_join_keeps_rows_missing_in_one_source():
 def test_validate_rejects_impossible_values():
     panel = pd.DataFrame(
         {
-            "iso3": ["BGR"], "year": [2010], "salary_eur": [1.0], "hicp": [100.0],
+            "iso3": ["BGR"], "year": [2010], "salary_eur": [1.0], "salary_nac": [1.0], "hicp": [100.0],
             "price_level": [50.0], "gdp_pc_ppp": [1.0], "unemployment": [120.0],
             "population": [1.0],
         }
