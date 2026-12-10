@@ -1,0 +1,73 @@
+"""Tests for src.regression: compare the from-scratch OLS with reference implementations."""
+
+import numpy as np
+import pytest
+from scipy import stats
+from sklearn.linear_model import LinearRegression
+
+from src.regression import add_constant, ols
+
+
+@pytest.fixture
+def data():
+    rng = np.random.default_rng(3)
+    x = rng.normal(size=(50, 2))
+    y = 1.5 - 2.0 * x[:, 0] + 0.5 * x[:, 1] + rng.normal(scale=0.3, size=50)
+    return x, y
+
+
+def test_exact_line_is_recovered():
+    x = np.array([0.0, 1.0, 2.0, 3.0])
+    fit = ols(3 + 2 * x, add_constant(x))
+    np.testing.assert_allclose(fit.coef, [3, 2])
+    np.testing.assert_allclose(fit.residuals, 0, atol=1e-12)
+    assert fit.r_squared == pytest.approx(1)
+
+
+def test_matches_numpy_lstsq_and_sklearn(data):
+    x, y = data
+    fit = ols(y, add_constant(x))
+    lstsq, *_ = np.linalg.lstsq(add_constant(x), y, rcond=None)
+    np.testing.assert_allclose(fit.coef, lstsq)
+
+    sk = LinearRegression().fit(x, y)
+    np.testing.assert_allclose(fit.coef, [sk.intercept_, *sk.coef_])
+    assert fit.r_squared == pytest.approx(sk.score(x, y))
+
+
+def test_standard_errors_match_scipy_linregress(data):
+    x, y = data
+    fit = ols(y, add_constant(x[:, 0]))
+    ref = stats.linregress(x[:, 0], y)
+    assert fit.coef[1] == pytest.approx(ref.slope)
+    assert fit.se()[1] == pytest.approx(ref.stderr)
+    assert fit.se()[0] == pytest.approx(ref.intercept_stderr)
+    assert fit.p_values()[1] == pytest.approx(ref.pvalue)
+
+
+def test_residuals_are_orthogonal_to_regressors(data):
+    # The normal equations say exactly X'e = 0.
+    x, y = data
+    fit = ols(y, add_constant(x))
+    np.testing.assert_allclose(fit.X.T @ fit.residuals, 0, atol=1e-10)
+
+
+def test_one_sided_p_value_is_half_of_two_sided_for_negative_coef(data):
+    x, y = data
+    fit = ols(y, add_constant(x))
+    assert fit.coef[1] < 0
+    assert fit.p_values(alternative="less")[1] == pytest.approx(fit.p_values()[1] / 2)
+
+
+def test_robust_covariance_equals_classical_under_equal_residuals():
+    # With |e_i| constant, HC1 reduces to the classical formula.
+    X = add_constant(np.array([-1.0, -1.0, 1.0, 1.0]))
+    y = np.array([1.0, -1.0, 1.0, -1.0])
+    fit = ols(y, X)
+    np.testing.assert_allclose(fit.cov_robust, fit.cov)
+
+
+def test_collinear_regressors_raise():
+    x = np.arange(5.0)
+    with pytest.raises(np.linalg.LinAlgError):
+        ols(x, add_constant(np.column_stack([x, 2 * x])))
