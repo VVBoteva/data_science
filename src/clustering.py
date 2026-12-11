@@ -28,6 +28,9 @@ import numpy as np
 
 @dataclass
 class KMeansResult:
+    """Outcome of k-means: cluster label of each point, centres (k x d),
+    inertia W and the number of Lloyd iterations of the best run."""
+
     labels: np.ndarray
     centers: np.ndarray
     inertia: float

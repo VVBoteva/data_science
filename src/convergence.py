@@ -19,6 +19,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from src.regression import OLSResult, add_constant, ols
+
 
 def sigma(values: np.ndarray | pd.Series, weights: np.ndarray | pd.Series | None = None) -> float:
     """Standard deviation of log values (population formula, ddof = 0).
@@ -120,10 +122,8 @@ def beta_regression_data(wide: pd.DataFrame, start: int, end: int) -> tuple[pd.S
     return log_start, growth
 
 
-def beta_convergence(wide: pd.DataFrame, start: int, end: int):
-    """Fit g_i = alpha + beta ln w_i,start + e_i by OLS; returns an ``OLSResult``."""
-    from src.regression import add_constant, ols
-
+def beta_convergence(wide: pd.DataFrame, start: int, end: int) -> OLSResult:
+    """Fit g_i = alpha + beta ln w_i,start + e_i by OLS."""
     log_start, growth = beta_regression_data(wide, start, end)
     return ols(growth, add_constant(log_start), names=["alpha", "beta"])
 

@@ -41,14 +41,17 @@ class OLSResult:
 
     @property
     def n(self) -> int:
+        """Number of observations."""
         return self.X.shape[0]
 
     @property
     def k(self) -> int:
+        """Number of estimated parameters, including the constant."""
         return self.X.shape[1]
 
     @property
     def df_resid(self) -> int:
+        """Residual degrees of freedom n - k."""
         return self.n - self.k
 
     @property
@@ -64,10 +67,12 @@ class OLSResult:
         return float(1 - (1 - self.r_squared) * (self.n - 1) / self.df_resid)
 
     def se(self, robust: bool = False) -> np.ndarray:
+        """Standard errors: classical, or heteroskedasticity-robust (HC1)."""
         cov = self.cov_robust if robust else self.cov
         return np.sqrt(np.diag(cov))
 
     def t_values(self, robust: bool = False) -> np.ndarray:
+        """t statistics for H0: b_j = 0."""
         return self.coef / self.se(robust)
 
     def p_values(self, robust: bool = False, alternative: str = "two-sided") -> np.ndarray:
@@ -107,6 +112,7 @@ class OLSResult:
         )
 
     def predict(self, X_new: np.ndarray) -> np.ndarray:
+        """Fitted values X_new b for new rows (X_new must include the constant)."""
         return np.asarray(X_new, dtype=float) @ self.coef
 
 
