@@ -5,7 +5,16 @@ import pytest
 from scipy import stats
 from sklearn.linear_model import LinearRegression
 
-from src.regression import add_constant, breusch_pagan, cooks_distance, leverage, ols
+from src.regression import (
+    add_constant,
+    breusch_pagan,
+    cooks_distance,
+    f_test,
+    leverage,
+    ols,
+    partial_out,
+    vif,
+)
 
 
 @pytest.fixture
@@ -103,3 +112,38 @@ def test_breusch_pagan_detects_heteroskedasticity():
     hetero = 2 + x + rng.normal(size=400) * x
     assert breusch_pagan(ols(homo, add_constant(x)))[1] > 0.01
     assert breusch_pagan(ols(hetero, add_constant(x)))[1] < 0.001
+
+
+def test_f_test_with_one_restriction_equals_squared_t(data):
+    x, y = data
+    full = ols(y, add_constant(x))
+    restricted = ols(y, add_constant(x[:, 0]))
+    f_stat, p_value = f_test(restricted, full)
+    assert f_stat == pytest.approx(full.t_values()[2] ** 2)
+    assert p_value == pytest.approx(full.p_values()[2])
+
+
+def test_f_test_for_all_slopes_matches_r_squared_formula(data):
+    x, y = data
+    full = ols(y, add_constant(x))
+    constant_only = ols(y, np.ones((len(y), 1)))
+    f_stat, _ = f_test(constant_only, full)
+    r2, n, k = full.r_squared, full.n, full.k
+    assert f_stat == pytest.approx(r2 / (k - 1) / ((1 - r2) / (n - k)))
+
+
+def test_vif_equals_diagonal_of_inverse_correlation_matrix():
+    rng = np.random.default_rng(5)
+    z = rng.normal(size=(200, 3))
+    z[:, 2] = z[:, 0] + 0.5 * rng.normal(size=200)
+    expected = np.diag(np.linalg.inv(np.corrcoef(z, rowvar=False)))
+    np.testing.assert_allclose(vif(z), expected)
+
+
+def test_frisch_waugh_lovell(data):
+    x, y = data
+    full = ols(y, add_constant(x))
+    Z = add_constant(x[:, 0])
+    partial = ols(partial_out(y, Z), add_constant(partial_out(x[:, 1], Z)))
+    assert partial.coef[1] == pytest.approx(full.coef[2])
+    np.testing.assert_allclose(partial.residuals, full.residuals, atol=1e-12)

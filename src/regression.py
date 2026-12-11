@@ -185,3 +185,58 @@ def breusch_pagan(result: OLSResult) -> tuple[float, float]:
     lm = result.n * aux.r_squared
     p_value = stats.chi2(result.k - 1).sf(lm)
     return float(lm), float(p_value)
+
+
+# ---------------------------------------------------------------------------
+# Multiple regression: joint tests, multicollinearity, partialling out
+# ---------------------------------------------------------------------------
+
+
+def f_test(restricted: OLSResult, unrestricted: OLSResult) -> tuple[float, float]:
+    """F-test of q linear restrictions by comparing nested models.
+
+    The restricted model is the unrestricted one with q regressors removed
+    (their coefficients set to zero). Under H0 and normal errors
+
+        F = ((SSR_r - SSR_u) / q) / (SSR_u / (n - k))  ~  F(q, n - k),
+
+    where k is the number of parameters of the unrestricted model.
+    Returns (F statistic, p-value).
+    """
+    if restricted.n != unrestricted.n:
+        raise ValueError("Models must be fitted on the same observations.")
+    q = unrestricted.k - restricted.k
+    if q <= 0:
+        raise ValueError("The restricted model must have fewer parameters.")
+    ssr_r = restricted.residuals @ restricted.residuals
+    ssr_u = unrestricted.residuals @ unrestricted.residuals
+    f_stat = ((ssr_r - ssr_u) / q) / (ssr_u / unrestricted.df_resid)
+    return float(f_stat), float(stats.f(q, unrestricted.df_resid).sf(f_stat))
+
+
+def vif(X: np.ndarray) -> np.ndarray:
+    """Variance inflation factors of the regressors in X (without constant).
+
+    VIF_j = 1 / (1 - R_j^2), where R_j^2 is from regressing column j on all
+    other columns and a constant. Var(b_j) is VIF_j times larger than it
+    would be if x_j were uncorrelated with the other regressors; values
+    above about 5-10 signal problematic multicollinearity.
+    """
+    X = np.asarray(X, dtype=float)
+    if X.ndim != 2 or X.shape[1] < 2:
+        raise ValueError("VIF needs at least two regressors.")
+    out = np.empty(X.shape[1])
+    for j in range(X.shape[1]):
+        others = np.delete(X, j, axis=1)
+        out[j] = 1 / (1 - ols(X[:, j], add_constant(others)).r_squared)
+    return out
+
+
+def partial_out(v: np.ndarray, Z: np.ndarray) -> np.ndarray:
+    """Residuals of v after regressing it on Z (Z must contain the constant).
+
+    By the Frisch-Waugh-Lovell theorem, the coefficient of x in a regression
+    of y on [Z, x] equals the slope of partial_out(y, Z) on partial_out(x, Z).
+    This is what an added-variable plot shows.
+    """
+    return ols(v, Z).residuals
